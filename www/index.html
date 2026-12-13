@@ -10,16 +10,17 @@
 html,body{margin:0;height:100%;background:#000;overflow:hidden;color:var(--paper);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
 #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
 #stage{position:fixed;inset:0;overflow:hidden;touch-action:none}
-#img{position:absolute;left:50%;top:50%;max-width:none;display:none;pointer-events:none;filter:grayscale(1) contrast(1.15);transform-origin:center}
+#img{position:absolute;left:50%;top:50%;max-width:none;display:none;pointer-events:none;filter:grayscale(1) contrast(1.4) brightness(1.1);transform-origin:center}
+body.nowhite #img{mix-blend-mode:multiply}
 #msg{position:fixed;left:24px;right:24px;top:36%;text-align:center;font-size:18px;line-height:1.4;pointer-events:none;text-shadow:0 1px 6px #000}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:rgba(17,17,17,.82);display:grid;gap:12px}
 .row{display:flex;align-items:center;gap:12px}
 .row span{width:92px;font-size:14px}
 input[type=range]{flex:1;accent-color:var(--pencil);height:28px}
-.btns{display:flex;gap:10px}
-button{flex:1;border:0;border-radius:8px;padding:13px 10px;font-size:15px;font-weight:600;background:var(--paper);color:var(--ink)}
-button.main{background:var(--pencil)}
-#unlock{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;display:none;flex:none;padding:10px 14px;background:rgba(17,17,17,.7);color:var(--paper);border:1px solid rgba(246,244,238,.5)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:8px;padding:13px 10px;font-size:15px;font-weight:600;background:var(--paper);color:var(--ink)}
+button.on{background:var(--pencil)}
+#unlock{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;display:none;padding:10px 14px;background:rgba(17,17,17,.7);color:var(--paper);border:1px solid rgba(246,244,238,.5)}
 body.locked #bar{display:none}
 body.locked #unlock{display:block}
 </style>
@@ -32,10 +33,11 @@ body.locked #unlock{display:block}
 <button id="unlock">Qulfni ochish</button>
 
 <div id="bar">
-  <div class="row"><span>Shaffoflik</span><input id="op" type="range" min="0.05" max="1" step="0.01" value="0.5"></div>
+  <div class="row"><span>Shaffoflik</span><input id="op" type="range" min="0.05" max="1" step="0.01" value="0.8"></div>
   <div class="row"><span>Kattalik</span><input id="zoom" type="range" min="0.1" max="5" step="0.01" value="1"></div>
   <div class="btns">
-    <button id="pick" class="main">Rasm tanlash</button>
+    <button id="pick">Rasm tanlash</button>
+    <button id="white">Oq fon: yo'q</button>
     <button id="reset">Joyiga qaytarish</button>
     <button id="lock">Qulflash</button>
   </div>
@@ -45,7 +47,7 @@ body.locked #unlock{display:block}
 <script>
 const $ = id => document.getElementById(id);
 const cam = $('cam'), stage = $('stage'), img = $('img'), msg = $('msg');
-const op = $('op'), zoom = $('zoom'), file = $('file');
+const op = $('op'), zoom = $('zoom'), file = $('file'), wbtn = $('white');
 const S = { x: 0, y: 0, s: 1 };
 let locked = false;
 
@@ -90,6 +92,13 @@ file.onchange = () => {
   file.value = '';
 };
 
+function setWhite(v) {
+  document.body.classList.toggle('nowhite', v);
+  wbtn.classList.toggle('on', v);
+  wbtn.textContent = v ? "Oq fon: yo'q" : "Oq fon: bor";
+}
+wbtn.onclick = () => setWhite(!document.body.classList.contains('nowhite'));
+
 op.oninput = () => { img.style.opacity = op.value; };
 zoom.oninput = () => { S.s = parseFloat(zoom.value); draw(); };
 $('reset').onclick = reset;
@@ -132,6 +141,7 @@ stage.addEventListener('pointermove', e => {
 );
 
 img.style.opacity = op.value;
+setWhite(true);
 draw();
 startCam();
 keepAwake();
