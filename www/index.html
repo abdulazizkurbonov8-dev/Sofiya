@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Erik</title>
+<style>
+:root{--ink:#111;--paper:#f6f4ee;--pencil:#f2c230}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color:var(--paper);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none}
+#img{position:absolute;left:50%;top:50%;max-width:none;display:none;pointer-events:none;filter:grayscale(1) contrast(1.15);transform-origin:center}
+#msg{position:fixed;left:24px;right:24px;top:36%;text-align:center;font-size:18px;line-height:1.4;pointer-events:none;text-shadow:0 1px 6px #000}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:rgba(17,17,17,.82);display:grid;gap:12px}
+.row{display:flex;align-items:center;gap:12px}
+.row span{width:92px;font-size:14px}
+input[type=range]{flex:1;accent-color:var(--pencil);height:28px}
+.btns{display:flex;gap:10px}
+button{flex:1;border:0;border-radius:8px;padding:13px 10px;font-size:15px;font-weight:600;background:var(--paper);color:var(--ink)}
+button.main{background:var(--pencil)}
+#unlock{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;display:none;flex:none;padding:10px 14px;background:rgba(17,17,17,.7);color:var(--paper);border:1px solid rgba(246,244,238,.5)}
+body.locked #bar{display:none}
+body.locked #unlock{display:block}
+</style>
+</head>
+<body>
+<video id="cam" autoplay muted playsinline></video>
+<div id="stage"></div>
+<img id="img" alt="">
+<div id="msg">Boshlash uchun rasm tanlang</div>
+<button id="unlock">Qulfni ochish</button>
+
+<div id="bar">
+  <div class="row"><span>Shaffoflik</span><input id="op" type="range" min="0.05" max="1" step="0.01" value="0.5"></div>
+  <div class="row"><span>Kattalik</span><input id="zoom" type="range" min="0.1" max="5" step="0.01" value="1"></div>
+  <div class="btns">
+    <button id="pick" class="main">Rasm tanlash</button>
+    <button id="reset">Joyiga qaytarish</button>
+    <button id="lock">Qulflash</button>
+  </div>
+  <input id="file" type="file" accept="image/*" hidden>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cam = $('cam'), stage = $('stage'), img = $('img'), msg = $('msg');
+const op = $('op'), zoom = $('zoom'), file = $('file');
+const S = { x: 0, y: 0, s: 1 };
+let locked = false;
+
+function draw() {
+  img.style.transform = 'translate(-50%,-50%) translate(' + S.x + 'px,' + S.y + 'px) scale(' + S.s + ')';
+}
+function reset() {
+  S.x = 0; S.y = 0; S.s = 1; zoom.value = 1; draw();
+}
+
+async function startCam() {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    cam.srcObject = st;
+  } catch (e) {
+    msg.textContent = 'Kameraga ruxsat berilmadi. Telefon sozlamalaridan Erik ilovasiga kamera ruxsatini bering.';
+    msg.style.display = 'block';
+  }
+}
+
+async function keepAwake() {
+  try { await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+
+$('pick').onclick = () => file.click();
+file.onchange = () => {
+  const f = file.files[0];
+  if (!f) return;
+  if (img.src) URL.revokeObjectURL(img.src);
+  img.onload = () => {
+    img.style.width = Math.round(window.innerWidth * 0.8) + 'px';
+    img.style.height = 'auto';
+    img.style.display = 'block';
+    msg.style.display = 'none';
+    reset();
+  };
+  img.src = URL.createObjectURL(f);
+  file.value = '';
+};
+
+op.oninput = () => { img.style.opacity = op.value; };
+zoom.oninput = () => { S.s = parseFloat(zoom.value); draw(); };
+$('reset').onclick = reset;
+
+function setLock(v) {
+  locked = v;
+  document.body.classList.toggle('locked', v);
+}
+$('lock').onclick = () => setLock(true);
+$('unlock').onclick = () => setLock(false);
+
+const pts = new Map();
+let d0 = 0, s0 = 1;
+const dist = () => {
+  const a = [...pts.values()];
+  return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+};
+stage.addEventListener('pointerdown', e => {
+  if (locked) return;
+  stage.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) { d0 = dist(); s0 = S.s; }
+});
+stage.addEventListener('pointermove', e => {
+  if (locked || !pts.has(e.pointerId)) return;
+  const p = pts.get(e.pointerId);
+  if (pts.size === 1) {
+    S.x += e.clientX - p.x;
+    S.y += e.clientY - p.y;
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (pts.size === 2 && d0 > 0) {
+    S.s = Math.min(5, Math.max(0.1, s0 * dist() / d0));
+    zoom.value = S.s;
+  }
+  draw();
+});
+['pointerup', 'pointercancel'].forEach(t =>
+  stage.addEventListener(t, e => { pts.delete(e.pointerId); })
+);
+
+img.style.opacity = op.value;
+draw();
+startCam();
+keepAwake();
+</script>
+</body>
+</html>
