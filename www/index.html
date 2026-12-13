@@ -2,82 +2,152 @@
 <html lang="uz">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
 <title>Erik</title>
 
 <style>
+
 * {
     box-sizing: border-box;
 }
 
 body {
     margin: 0;
-    background: black;
+    background: #000;
     color: white;
     font-family: Arial, sans-serif;
     overflow: hidden;
 }
 
+/* KAMERA */
+
 #cam {
     position: fixed;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    z-index: 1;
+}
+
+/* RASM QATLAMI */
+
+#stage {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    touch-action: none;
 }
 
 #box {
     position: absolute;
     top: 50%;
     left: 50%;
+    width: 250px;
     transform: translate(-50%, -50%);
-    display: none;
+    transform-origin: center;
 }
 
 #img {
-    width: 250px;
+    width: 100%;
+    display: block;
     opacity: 0.8;
     filter: grayscale(1);
+    pointer-events: none;
 }
 
+/* XABAR */
+
 #msg {
-    position: absolute;
+    position: fixed;
     top: 35%;
     width: 100%;
     text-align: center;
-    font-size: 20px;
+    z-index: 3;
 }
+
+/* BOSHQARUV PANELI */
 
 #ui {
     position: fixed;
     bottom: 0;
+    left: 0;
     width: 100%;
-    background: #222;
-    padding: 15px;
-}
-
-button {
-    padding: 14px 8px;
-    border: none;
-    border-radius: 10px;
-    font-size: 15px;
-    background: #f4f1e9;
-    color: black;
-}
-
-.buttons {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 8px;
+    padding: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    background: rgba(20,20,20,0.95);
+    z-index: 10;
 }
 
 #settingsPanel {
     display: none;
+    max-height: 48vh;
+    overflow-y: auto;
     padding: 10px 0;
 }
 
-#settingsPanel input {
+.row {
+    margin-bottom: 12px;
+}
+
+.row label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 14px;
+}
+
+input[type=range] {
     width: 100%;
-    margin: 8px 0;
+}
+
+.buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+}
+
+button {
+    border: none;
+    border-radius: 8px;
+    padding: 13px 5px;
+    font-size: 13px;
+    font-weight: bold;
+    background: #f1f1f1;
+    color: #111;
+    min-height: 44px;
+}
+
+button.active {
+    background: #e9bd35;
+}
+
+#angleBox {
+    position: fixed;
+    top: 20px;
+    left: 15px;
+    z-index: 5;
+    background: rgba(0,0,0,0.7);
+    padding: 10px 15px;
+    border-radius: 8px;
+    font-size: 17px;
+}
+
+#unlock {
+    display: none;
+    position: fixed;
+    top: 20px;
+    right: 15px;
+    z-index: 20;
+}
+
+body.locked #ui {
+    display: none;
+}
+
+body.locked #unlock {
+    display: block;
 }
 
 </style>
@@ -85,46 +155,97 @@ button {
 
 <body>
 
-<video id="cam" autoplay playsinline muted></video>
+<video id="cam" autoplay muted playsinline></video>
 
-<div id="box">
-    <img id="img">
+<div id="stage">
+    <div id="box">
+        <img id="img">
+    </div>
 </div>
 
 <div id="msg">
-    Boshlash uchun rasm tanlang
+    Rasm tanlash uchun pastdagi tugmani bosing
 </div>
+
+<div id="angleBox">
+    Og‘ish: <span id="angle">0°</span>
+</div>
+
+<button id="unlock" onclick="unlockScreen()">
+    QULFNI OCHISH
+</button>
 
 <div id="ui">
 
 <div id="settingsPanel">
 
-<label>Shaffoflik</label>
-<input type="range" id="opacity" min="0" max="1" step="0.01" value="0.8">
+    <div class="row">
+        <label>Shaffoflik</label>
+        <input type="range" id="opacity"
+        min="0" max="1" step="0.01" value="0.8">
+    </div>
 
-<label>Kattalashtirish</label>
-<input type="range" id="zoom" min="0.2" max="5" step="0.1" value="1">
+    <div class="row">
+        <label>Kattalashtirish</label>
+        <input type="range" id="zoom"
+        min="0.2" max="5" step="0.05" value="1">
+    </div>
 
-<label>Aylantirish</label>
-<input type="range" id="rotate" min="-180" max="180" value="0">
+    <div class="row">
+        <label>Aylantirish: <span id="rotateValue">0°</span></label>
+        <input type="range" id="rotate"
+        min="-180" max="180" value="0">
+    </div>
 
-<button onclick="resetImage()">Joyiga qaytarish</button>
+    <div class="row">
+        <label>Kamera kattalashtirish</label>
+        <input type="range" id="cameraZoom"
+        min="1" max="4" step="0.1" value="1">
+    </div>
+
+    <div class="buttons">
+
+        <button onclick="resetImage()">
+            RESET
+        </button>
+
+        <button onclick="rotateLeft()">
+            ↶ -5°
+        </button>
+
+        <button onclick="rotateRight()">
+            ↷ +5°
+        </button>
+
+        <button onclick="toggleColor()">
+            RANG
+        </button>
+
+        <button onclick="toggleGrid()">
+            TO‘R
+        </button>
+
+        <button onclick="toggleFlash()">
+            🔦 FONAR
+        </button>
+
+    </div>
 
 </div>
 
 <div class="buttons">
 
-<button onclick="document.getElementById('file').click()">
-Rasm tanlash
-</button>
+    <button onclick="selectImage()">
+        RASM TANLASH
+    </button>
 
-<button onclick="toggleSettings()">
-Sozlamalar
-</button>
+    <button onclick="toggleSettings()">
+        SOZLAMALAR
+    </button>
 
-<button onclick="lockScreen()">
-Qulflash
-</button>
+    <button onclick="lockScreen()">
+        QULFLASH
+    </button>
 
 </div>
 
@@ -137,19 +258,30 @@ Qulflash
 const cam = document.getElementById("cam");
 const img = document.getElementById("img");
 const box = document.getElementById("box");
-const msg = document.getElementById("msg");
 
 let scale = 1;
 let rotation = 0;
+let x = 0;
+let y = 0;
 
-function selectImage(event) {
+let stream = null;
+let track = null;
+let flash = false;
+let color = false;
+let grid = false;
 
-    const file = event.target.files[0];
+function selectImage() {
+    document.getElementById("file").click();
+}
+
+document.getElementById("file").onchange = function(e) {
+
+    const file = e.target.files[0];
 
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-        alert("Faqat rasm tanlang!");
+        alert("Rasm faylini tanlang");
         return;
     }
 
@@ -157,47 +289,26 @@ function selectImage(event) {
 
     img.onload = function() {
         box.style.display = "block";
-        msg.style.display = "none";
+        document.getElementById("msg").style.display = "none";
         resetImage();
     };
 
-}
-
-document.getElementById("file").addEventListener("change", selectImage);
-
-function toggleSettings() {
-
-    const panel = document.getElementById("settingsPanel");
-
-    panel.style.display =
-        panel.style.display === "block" ? "none" : "block";
-
-}
-
-document.getElementById("opacity").addEventListener("input", function() {
-
-    img.style.opacity = this.value;
-
-});
-
-document.getElementById("zoom").addEventListener("input", function() {
-
-    scale = Number(this.value);
-    updateImage();
-
-});
-
-document.getElementById("rotate").addEventListener("input", function() {
-
-    rotation = Number(this.value);
-    updateImage();
-
-});
+};
 
 function updateImage() {
 
-    img.style.transform =
-        "scale(" + scale + ") rotate(" + rotation + "deg)";
+    box.style.transform =
+    `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))
+    rotate(${rotation}deg) scale(${scale})`;
+
+    img.style.opacity =
+    document.getElementById("opacity").value;
+
+    document.getElementById("rotateValue").innerText =
+    Math.round(rotation) + "°";
+
+    document.getElementById("zoom").value = scale;
+    document.getElementById("rotate").value = rotation;
 
 }
 
@@ -205,63 +316,314 @@ function resetImage() {
 
     scale = 1;
     rotation = 0;
+    x = 0;
+    y = 0;
 
-    document.getElementById("zoom").value = 1;
-    document.getElementById("rotate").value = 0;
     document.getElementById("opacity").value = 0.8;
-
-    img.style.opacity = 0.8;
 
     updateImage();
 
 }
 
-async function startCamera() {
+document.getElementById("opacity").oninput = updateImage;
 
-    try {
+document.getElementById("zoom").oninput = function() {
 
-        const stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-                facingMode: "environment"
-            },
-            audio: false
-        });
+    scale = Number(this.value);
+    updateImage();
 
-        cam.srcObject = stream;
+};
 
-    } catch(error) {
+document.getElementById("rotate").oninput = function() {
 
-        console.error(error);
-        alert("Kameraga ruxsat berilmadi!");
+    rotation = Number(this.value);
+    updateImage();
+
+};
+
+function rotateLeft() {
+
+    rotation -= 5;
+    updateImage();
+
+}
+
+function rotateRight() {
+
+    rotation += 5;
+    updateImage();
+
+}
+
+function toggleSettings() {
+
+    let panel = document.getElementById("settingsPanel");
+
+    panel.style.display =
+    panel.style.display === "block" ? "none" : "block";
+
+}
+
+/* RANG */
+
+function toggleColor() {
+
+    color = !color;
+
+    img.style.filter =
+    color ? "none" : "grayscale(1)";
+
+}
+
+/* TO‘R */
+
+function toggleGrid() {
+
+    grid = !grid;
+
+    let old = document.getElementById("gridLayer");
+
+    if (old) old.remove();
+
+    if (grid) {
+
+        let layer = document.createElement("div");
+
+        layer.id = "gridLayer";
+
+        layer.style.position = "fixed";
+        layer.style.inset = "0";
+        layer.style.pointerEvents = "none";
+        layer.style.backgroundImage =
+        "linear-gradient(rgba(255,0,0,.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,0,0,.4) 1px, transparent 1px)";
+        layer.style.backgroundSize = "25px 25px";
+        layer.style.zIndex = "4";
+
+        document.body.appendChild(layer);
 
     }
 
 }
 
-function lockScreen() {
+/* KAMERA */
 
-    document.getElementById("ui").style.display = "none";
+async function startCamera() {
 
-    const unlock = document.createElement("button");
+    try {
 
-    unlock.innerText = "Qulfni ochish";
+        stream = await navigator.mediaDevices.getUserMedia({
 
-    unlock.style.position = "fixed";
-    unlock.style.top = "20px";
-    unlock.style.right = "20px";
+            video: {
+                facingMode: { ideal: "environment" }
+            },
 
-    unlock.onclick = function() {
+            audio: false
 
-        document.getElementById("ui").style.display = "block";
-        unlock.remove();
+        });
 
-    };
+        cam.srcObject = stream;
 
-    document.body.appendChild(unlock);
+        await cam.play();
+
+        track = stream.getVideoTracks()[0];
+
+        let caps = track.getCapabilities();
+
+        document.getElementById("cameraZoom").disabled =
+        !caps.zoom;
+
+        if (caps.zoom) {
+
+            let slider = document.getElementById("cameraZoom");
+
+            slider.min = caps.zoom.min;
+            slider.max = Math.min(caps.zoom.max, 8);
+
+        }
+
+    } catch(e) {
+
+        console.error(e);
+
+        alert("Kameraga ruxsat berilmadi yoki kamera mavjud emas!");
+
+    }
 
 }
 
-startCamera();
+/* KAMERA ZOOM */
+
+document.getElementById("cameraZoom").oninput = async function() {
+
+    if (!track) return;
+
+    try {
+
+        await track.applyConstraints({
+
+            advanced: [{
+                zoom: Number(this.value)
+            }]
+
+        });
+
+    } catch(e) {
+
+        console.log(e);
+
+    }
+
+};
+
+/* FONAR */
+
+async function toggleFlash() {
+
+    if (!track) {
+
+        alert("Avval kamera ishga tushishi kerak!");
+        return;
+
+    }
+
+    try {
+
+        let caps = track.getCapabilities();
+
+        if (!caps.torch) {
+
+            alert("Ushbu kamerada fonar boshqaruvi mavjud emas.");
+            return;
+
+        }
+
+        flash = !flash;
+
+        await track.applyConstraints({
+
+            advanced: [{
+                torch: flash
+            }]
+
+        });
+
+        alert(flash ? "Fonar yoqildi" : "Fonar o‘chirildi");
+
+    } catch(e) {
+
+        flash = false;
+
+        alert("Fonarni yoqib bo‘lmadi!");
+
+    }
+
+}
+
+/* TELEFON BURCHAK OG‘ISHI */
+
+function showAngle(event) {
+
+    let gamma = event.gamma || 0;
+
+    document.getElementById("angle").innerText =
+    gamma.toFixed(1) + "°";
+
+}
+
+async function enableAngle() {
+
+    try {
+
+        if (typeof DeviceOrientationEvent !== "undefined" &&
+            typeof DeviceOrientationEvent.requestPermission === "function") {
+
+            let permission =
+            await DeviceOrientationEvent.requestPermission();
+
+            if (permission !== "granted") return;
+
+        }
+
+        window.addEventListener(
+            "deviceorientation",
+            showAngle
+        );
+
+    } catch(e) {
+
+        console.log(e);
+
+    }
+
+}
+
+/* QULFLASH */
+
+function lockScreen() {
+
+    document.body.classList.add("locked");
+
+}
+
+function unlockScreen() {
+
+    document.body.classList.remove("locked");
+
+}
+
+/* RASMNI SURISH */
+
+let dragging = false;
+let startX = 0;
+let startY = 0;
+
+const stage = document.getElementById("stage");
+
+stage.addEventListener("pointerdown", function(e) {
+
+    if (!img.src) return;
+
+    dragging = true;
+
+    startX = e.clientX - x;
+    startY = e.clientY - y;
+
+    stage.setPointerCapture(e.pointerId);
+
+});
+
+stage.addEventListener("pointermove", function(e) {
+
+    if (!dragging) return;
+
+    x = e.clientX - startX;
+    y = e.clientY - startY;
+
+    updateImage();
+
+});
+
+stage.addEventListener("pointerup", function() {
+
+    dragging = false;
+
+});
+
+stage.addEventListener("pointercancel", function() {
+
+    dragging = false;
+
+});
+
+/* ISHGA TUSHIRISH */
+
+window.addEventListener("load", function() {
+
+    startCamera();
+
+    enableAngle();
+
+});
 
 </script>
 
