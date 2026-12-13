@@ -29,11 +29,21 @@ jobs:
         run: |
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
 
+      - name: Maven ko'zgusini ulash
+        run: |
+          grep -rl "mavenCentral()" android node_modules/@capacitor/android --include=*.gradle | xargs -r sed -i "s#mavenCentral()#maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }#g"
+
       - name: APK yig'ish
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ok=0
+          for i in 1 2 3 4; do
+            if ./gradlew assembleDebug; then ok=1; break; fi
+            echo "Qayta urinish: $i"
+            sleep 45
+          done
+          [ "$ok" = 1 ]
 
       - uses: actions/upload-artifact@v4
         with:
